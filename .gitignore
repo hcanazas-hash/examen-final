@@ -1,0 +1,10 @@
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+data/*.csv
+!data/muestra_sjl.csv
+data/*.zip
+articulo/*.aux
+articulo/*.bbl
+articulo/*.blg
+articulo/*.log

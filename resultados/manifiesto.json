@@ -1,0 +1,52 @@
+{
+  "modo": "experimento",
+  "config": {
+    "estacion": "SAN_JUAN_DE_LURIGANCHO",
+    "inicio_datos": "2015-01-01",
+    "fin_datos": "2024-05-31",
+    "inicio_validacion": "2022-01-01",
+    "inicio_prueba": "2023-01-01",
+    "min_horas_por_dia": 18,
+    "historial_dias": 14,
+    "cuantil_alto": 0.9,
+    "ocultas": 16,
+    "epocas": 80,
+    "lote": 64,
+    "tasa_aprendizaje": 0.003,
+    "semillas": [
+      7,
+      21,
+      42
+    ],
+    "hilos_cpu": 2
+  },
+  "datos": {
+    "filas_csv": 577794,
+    "filas_de_la_estacion": 82542,
+    "horas_con_medidas_conflictivas_excluidas": 1,
+    "dias_validos": 2581,
+    "sha256_csv": "896ae8a106fb128460e81b3f58096f6b9c4d582ef28fffa46e5394c5875c40d4"
+  },
+  "normalizacion_y_umbral": {
+    "media": 30.244114161644937,
+    "escala": 11.347945745161631,
+    "mediana": 28.891666666666666,
+    "umbral_alto": 44.520500000000006
+  },
+  "modelo_exportado": {
+    "variante": "GRU sin máscara",
+    "semilla": 21,
+    "epoca": 45,
+    "mae_val": 7.011503527580599
+  },
+  "entorno": {
+    "python": "3.12.16",
+    "torch": "2.7.1+cpu",
+    "numpy": "2.5.5",
+    "pandas": "3.0.1",
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "hilos_cpu": 2,
+    "horas_gpu": 0
+  },
+  "segundos_ajuste_y_validacion": 48.96964139997726
+}

@@ -1,0 +1,16 @@
+{
+  "estacion": "SAN_JUAN_DE_LURIGANCHO",
+  "inicio_datos": "2015-01-01",
+  "fin_datos": "2024-05-31",
+  "inicio_validacion": "2022-01-01",
+  "inicio_prueba": "2023-01-01",
+  "min_horas_por_dia": 18,
+  "historial_dias": 14,
+  "cuantil_alto": 0.90,
+  "ocultas": 16,
+  "epocas": 80,
+  "lote": 64,
+  "tasa_aprendizaje": 0.003,
+  "semillas": [7, 21, 42],
+  "hilos_cpu": 2
+}

@@ -1,0 +1,7 @@
+particion,criterio,dias_validos,pronosticos,cobertura_pct,dias_altos_validos,dias_altos_con_pronostico
+entrenamiento,14 días completos,1959,1478,75.44665645737622,196,146
+entrenamiento,Al menos un día observado,1959,1952,99.64267483409903,196,195
+validacion,14 días completos,356,246,69.10112359550563,138,91
+validacion,Al menos un día observado,356,356,100.0,138,138
+prueba,14 días completos,266,129,48.49624060150376,7,0
+prueba,Al menos un día observado,266,263,98.87218045112782,7,7
