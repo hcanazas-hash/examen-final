@@ -37,7 +37,7 @@ def pronostico_con_historial(ruta_csv, ruta_modelo, fecha_objetivo=None):
     return resultado, historia
 
 
-def mostrar(ruta_csv, ruta_modelo, fecha_objetivo):
+def mostrar(ruta_csv, ruta_modelo, fecha_objetivo, guardar=None):
     """Presenta un pronóstico retrospectivo y las mediciones que lo preceden."""
     import matplotlib.pyplot as plt
 
@@ -89,7 +89,10 @@ def mostrar(ruta_csv, ruta_modelo, fecha_objetivo):
     fig.text(0.64, 0.087, "◆ Pronóstico", color=verde, weight="bold")
     fig.text(0.81, 0.087, "○ Observado", color=naranja, weight="bold")
     fig.text(0.06, 0.029, "La persistencia repite la última medición diaria disponible. El valor del día elegido solo se usa para evaluar.", color=gris)
-    plt.show()
+    if guardar is None:
+        plt.show()
+    else:
+        fig.savefig(guardar, dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 

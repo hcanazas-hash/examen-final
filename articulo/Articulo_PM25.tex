@@ -5,11 +5,13 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{url}
+\renewcommand{\tablename}{Tabla}
+\renewcommand{\refname}{Referencias}
 \renewcommand{\abstractname}{Resumen}
 \graphicspath{{../resultados/}{resultados/}}
 
 \title{Pronóstico diario de PM$_{2.5}$ con historiales incompletos en San Juan de Lurigancho}
-\author{\IEEEauthorblockN{Completar los nombres de los integrantes}
+\author{\IEEEauthorblockN{Proyecto individual}
 \IEEEauthorblockA{Unidad de Posgrado, Facultad de Ingeniería Industrial y de Sistemas\\
 Universidad Nacional de Ingeniería, Lima, Perú}}
 
@@ -29,12 +31,23 @@ Los registros del SENAMHI permiten estudiar la variación temporal del material 
 
 Nos preguntamos cuánto cambia la cobertura del pronóstico de un día al admitir ventanas incompletas y cuánto aporta informar a una GRU qué valores fueron observados. Se realizan dos comparaciones. La primera mide cobertura al pasar de 14 días completos a exigir al menos un día observado en el historial. La segunda cuantifica el error en fechas comunes mediante una línea base de persistencia y una ablación que mantiene fija la arquitectura GRU.
 
+La GRU permite aprender cuánto conservar de la secuencia antes de producir una estimación escalar. Una red pequeña resulta adecuada para estudiar 1\,952 ejemplos de entrenamiento con un presupuesto de CPU. Las dos contribuciones del estudio son
+\begin{itemize}
+\item cuantificar las fechas que recupera la regla de historial parcial, incluidos los episodios de concentración alta,
+\item aislar el efecto del indicador de observación y examinar los errores por disponibilidad del historial.
+\end{itemize}
+
 \section{Trabajos relacionados}
+Palomino Quispe \emph{et al.} \cite{palomino2024} describieron tendencias de PM$_{2.5}$ en Lima entre 2014 y 2023. Hoyos Cordova \emph{et al.} \cite{hoyos2021} estudiaron el pronóstico horario de PM$_{10}$ mediante LSTM con variables meteorológicas de cinco estaciones. Aquí se estima el promedio diario de PM$_{2.5}$ de una estación a partir de su propia historia. Esto permite atribuir los cambios de cobertura a la disponibilidad de las mediciones.
+
+
 Cho \emph{et al.} introdujeron una unidad recurrente con compuertas que permite modular la información retenida en el estado oculto \cite{cho2014}. Lipton \emph{et al.} examinaron indicadores de ausencia en series clínicas \cite{lipton2016}. Che \emph{et al.} combinaron máscaras e intervalos temporales con mecanismos de decaimiento en GRU-D \cite{che2018}. En este estudio se usa un canal binario más sencillo y se mantiene fija la imputación para aislar su aporte. Para la línea base usamos una adaptación del pronóstico ingenuo \cite{hyndman2021} y seguimos un orden cronológico en las particiones, dado que las estimaciones de desempeño pueden depender de cómo se respete el tiempo \cite{cerqueira2020}.
 
 \section{Metodología}
 \subsection{Fuente y construcción de la serie}
-El archivo público de referencia contiene 577\,794 filas, de las que 82\,542 corresponden a San Juan de Lurigancho. Se excluyen horas mal formadas, concentraciones negativas o ausentes y duplicados de estación-fecha-hora incompatibles. Se calcula una media diaria si existen al menos 18 horas válidas. El calendario mantiene los días sin media, y el procesamiento deja 2\,581 objetivos diarios válidos entre enero de 2015 y mayo de 2024.
+El CSV horario del SENAMHI \cite{senamhi}, publicado bajo la licencia Open Data Commons Attribution, contiene 577\,794 filas, de las que 82\,542 corresponden a San Juan de Lurigancho. Se excluyen horas mal formadas, concentraciones negativas o ausentes y duplicados de estación-fecha-hora incompatibles. Se calcula una media diaria si existen al menos 18 horas válidas. El calendario mantiene los días sin media, y el procesamiento deja 2\,581 objetivos diarios válidos entre enero de 2015 y mayo de 2024.
+
+Hay 3\,439 fechas de calendario en el intervalo. La regla de 18 horas equivale al 75\% del día. Las horas duplicadas con el mismo valor se cuentan una vez. Una hora presentó valores incompatibles y se excluyó. La selección puede sesgar la evaluación si la pérdida de datos depende de la concentración.
 
 El objetivo $y_t$ es la concentración media del día $t$. Los predictores solo usan $t-14,\ldots,t-1$. Definimos $m_i=1$ cuando se observó una media en el día $i$, y $m_i=0$ cuando falta. Dentro de una ventana, los faltantes se completan con la última observación previa en esa misma ventana. Si un tramo inicial carece de valores previos, se emplea la mediana del entrenamiento. La persistencia usa la última media observada dentro de los 14 días. Los tres métodos se abstienen cuando todos los días del historial faltan.
 
@@ -43,10 +56,35 @@ Se usa una GRU de 16 unidades ocultas con una salida lineal escalar. Sea $\tilde
 \begin{equation}
 x_i=\left[(\tilde y_i-\mu)/\sigma,\;m_i\right].
 \end{equation}
+La Fig.~\ref{fig:red} muestra el recorrido de los datos. La GRU procesa los días del más antiguo al más reciente. Sus compuertas regulan cuánto conserva del estado anterior y qué parte actualiza. La capa lineal transforma el último estado en el pronóstico normalizado.
+\begin{figure}[htbp]
+\centering
+\normalsize
+\begin{tabular}{c}
+\fbox{\strut 14 días previos, del día $t-14$ al día $t-1$}\\
+$\downarrow$\\
+\fbox{\strut Imputación y normalización. Entrada $14\times 2$}\\
+$\downarrow$\\
+\fbox{\strut GRU de 16 unidades. Estado final $h_{14}$}\\
+$\downarrow$\\
+\fbox{\strut Capa lineal $16\rightarrow 1$ y retorno a $\mu$g/m$^3$}\\
+$\downarrow$\\
+$\widehat{y}_t=\mu+\sigma(w^\top h_{14}+b)$
+\end{tabular}
+\caption{Arquitectura para un día objetivo. El segundo canal codifica la observación o permanece en cero en la ablación.}
+\label{fig:red}
+\end{figure}
+
 En la ablación se sustituye $m_i$ por cero. Ambas redes tienen 977 parámetros entrenables, reciben la misma imputación y usan las mismas semillas. Se minimiza el error cuadrático medio del objetivo estandarizado con Adam \cite{kingma2015}, una tasa de 0,003 y lotes de 64. Se ajustan 80 épocas para cada una de las semillas 7, 21 y 42. En cada corrida se elige la época con menor MAE de validación. Para exportar un modelo se elige primero la variante con menor MAE promedio de validación y luego su mejor semilla según esa misma métrica.
 
+La GRU incorpora $3(16)(2+16+2)=960$ parámetros y la salida, otros 17. El ajuste mantiene la tasa constante, sin penalización adicional ni \emph{dropout}. Para un lote de tamaño $B$ y salidas normalizadas $\hat z_j$, se minimiza
+\begin{equation}
+\mathcal{L}=\frac{1}{B}\sum_{j=1}^{B}
+  \left(\hat z_j-\frac{y_j-\mu}{\sigma}\right)^2 .
+\end{equation}
+
 \subsection{Particiones y métricas}
-La fecha del objetivo determina la partición: entrenamiento de 2015 a 2021, validación durante 2022 y prueba de enero de 2023 a mayo de 2024. Quedaron 1\,952, 356 y 263 fechas elegibles, respectivamente. Al pronosticar un nuevo día se permite usar mediciones previas a ese día, incluso si pertenecen al tramo de prueba. La selección de pesos usa solo validación. El tramo de prueba se traslapa con el del piloto previo de ventanas completas, por lo que la comparación reestructurada se interpreta como retrospectiva.
+La fecha del objetivo determina la partición: entrenamiento de 2015 a 2021, validación durante 2022 y prueba de enero de 2023 a mayo de 2024. Quedaron 1\,952, 356 y 263 fechas elegibles, respectivamente. Al pronosticar un nuevo día se permite usar mediciones previas a ese día, incluso si pertenecen al tramo de prueba. El cálculo de la mediana, la media, la desviación estándar y el percentil 90 utiliza los 1\,959 promedios válidos de entrenamiento, incluidos siete días sin historial utilizable. La selección de pesos usa solo validación. El tramo de prueba se traslapa con el del piloto previo de ventanas completas, por lo que la comparación reestructurada se interpreta como retrospectiva.
 
 Para el conjunto común $S$, se reportan
 \begin{equation}
@@ -54,14 +92,14 @@ Para el conjunto común $S$, se reportan
 \qquad
 \mathrm{RMSE}=\sqrt{\frac{1}{|S|}\sum_{t\in S}(y_t-\hat y_t)^2}.
 \end{equation}
-La cobertura evaluable divide las fechas con pronóstico entre todas aquellas con objetivo válido. Se reportan errores por ventanas completas e incompletas, y por concentraciones altas definidas a partir del percentil 90 de los objetivos de entrenamiento, 44,52~$\mu$g/m$^3$. Este umbral es descriptivo para el experimento. No representa un límite normativo.
+El MAE mide la magnitud media de los errores. El RMSE asigna mayor peso a las desviaciones grandes. Ambos se expresan en las unidades originales. La cobertura evaluable divide las fechas con pronóstico entre todas aquellas con objetivo válido. Se reportan errores por ventanas completas e incompletas, y por concentraciones altas definidas a partir del percentil 90 de los objetivos de entrenamiento, 44,52~$\mu$g/m$^3$. Este umbral es descriptivo para el experimento. No representa un límite normativo.
 
 \section{Resultados}
 \subsection{Cobertura y error general}
 De las 266 fechas de prueba con un objetivo válido, el requisito de 14 días completos habilitó 129 pronósticos (48,5\%). La regla de al menos un dato habilitó 263 (98,9\%). Tres fechas carecieron de cualquier observación en los 14 días previos. Los 7 objetivos altos del periodo fueron elegibles con la nueva regla y ninguno con la regla estricta.
 
 \begin{table}[htbp]
-\caption{Resultados en los 263 mismos días de prueba. Unidades en $\mu$g/m$^3$.}
+\caption{Resultados en los mismos 263 días de prueba. Unidades en $\mu$g/m$^3$.}
 \label{tab:principal}
 \centering
 \begin{tabular}{lcc}
@@ -75,7 +113,9 @@ GRU con indicador & $4{,}422\pm0{,}073$ & $5{,}702\pm0{,}067$\\
 \end{tabular}
 \end{table}
 
-La Tabla \ref{tab:principal} presenta medias y desviaciones estándar muestrales entre semillas. La GRU con indicador redujo el MAE un 8,9\% frente a persistencia. Al comparar ambas GRU, la diferencia fue de 0,010~$\mu$g/m$^3$ en MAE y 0,004~$\mu$g/m$^3$ en RMSE. Las desviaciones entre semillas describen la repetibilidad del entrenamiento y no constituyen intervalos de confianza. En validación, la GRU sin indicador tuvo el menor MAE medio (7,077 frente a 7,088). Se exportó esa variante, con semilla 21, época 45 y MAE individual de validación de 7,012~$\mu$g/m$^3$.
+La Tabla~\ref{tab:principal} presenta medias y desviaciones estándar muestrales entre semillas. La GRU con indicador redujo el MAE un 8,9\% frente a persistencia. Al comparar ambas GRU, la diferencia fue de 0,010~$\mu$g/m$^3$ en MAE y 0,004~$\mu$g/m$^3$ en RMSE. Las desviaciones entre semillas describen la repetibilidad del entrenamiento y no constituyen intervalos de confianza. En validación, la GRU sin indicador tuvo el menor MAE medio (7,077 frente a 7,088). Se exportó esa variante, con semilla 21, época 45 y MAE individual de validación de 7,012~$\mu$g/m$^3$.
+
+La Fig.~\ref{fig:validacion} resume la evolución del MAE. La mayor reducción ocurre al inicio. Guardar la mejor época de cada corrida permite conservar los pesos previos a un posible repunte del error de validación.
 
 \begin{figure}[htbp]
 \centering
@@ -102,6 +142,8 @@ Objetivo alto & 7 & 12,877 & 12,931 & 13,358\\
 
 La Tabla~\ref{tab:grupos} muestra que el mayor descenso de MAE frente a persistencia se observó en los 134 historiales incompletos. En los siete objetivos altos, el MAE de persistencia fue menor que el de ambas variantes. El 31 de mayo de 2024 se observaron 48,65~$\mu$g/m$^3$ y el modelo exportado pronosticó 32,16. El 25 de octubre de 2023 se observaron 19,25 y el mismo modelo pronosticó 35,62. Los casos ilustran que la red puede subestimar picos y sobreestimar días de concentración menor. La comparación global no debe extrapolarse al comportamiento en episodios altos.
 
+El modelo individual exportado obtuvo un MAE de 4,452~$\mu$g/m$^3$ y superó a la persistencia en 145 de los 263 días. Los 4,432 de la Tabla~\ref{tab:principal} promedian las tres semillas de esa variante. Los siete días altos tuvieron historiales incompletos y el modelo exportado subestimó los siete. El análisis describe los casos observados y no permite estimar con precisión el riesgo en nuevos episodios.
+
 \subsection{Costo computacional}
 Se ejecutaron seis corridas de 80 épocas en una CPU Intel x86-64 con dos hilos, Python 3.12.16 y PyTorch 2.7.1 para CPU (0 horas de GPU). La Tabla~\ref{tab:tiempos} resume el tiempo de ajuste y validación por variante. Cada fila de GRU reúne las semillas 7, 21 y 42. La persistencia reutiliza la última media diaria válida y no requiere ajuste.
 
@@ -127,14 +169,25 @@ La ampliación de cobertura se debe a la política de admitir ventanas parciales
 
 El estudio cubre una sola estación y un horizonte de un día. Tampoco incorpora meteorología, calendario de emisiones ni mediciones vecinas. Para evaluar un sistema de alertas se requerirían más episodios altos, una evaluación prospectiva y un análisis específico del costo de subestimar picos.
 
+En los historiales incompletos, la reducción del MAE de la GRU con indicador respecto de la persistencia fue de 0,739~$\mu$g/m$^3$ frente a 0,115 en los completos. Una posible explicación es que repetir el último promedio pierde utilidad cuando ese dato envejece. La diferencia entre grupos también puede reflejar cambios de estación del año o de la distribución de concentraciones. El diseño no separa esas causas.
+
 \subsection{Demostración reproducible}
 El cuaderno de Colab incluye los pesos seleccionados por validación y una muestra de 1\,139 registros horarios del SENAMHI del 15 de abril al 31 de mayo de 2024. Al elegir una fecha, el panel muestra el historial, la predicción y la persistencia. Cuando existe una media válida del día objetivo, también muestra el valor observado y el error absoluto. La muestra permite reproducir 26 pronósticos evaluables de mayo. Las métricas generales corresponden a las 263 fechas del estudio. El manifiesto registra la configuración y la huella SHA-256 del CSV completo.
 
+En la Fig.~\ref{fig:panel}, el último promedio disponible fue 22,54~$\mu$g/m$^3$. El pronóstico de la GRU fue 28,49 y el promedio observado fue 27,52. Al retirar del CSV el día objetivo y las fechas posteriores, se obtuvo la misma predicción. El 24 de mayo el panel estima 37,27, pero la ausencia de una media válida impide calcular el error. El código y los pesos se encuentran en \url{https://github.com/hcanazas-hash/examen-final}.
+
+\begin{figure*}[htbp]
+\centering
+\includegraphics[width=0.86\textwidth]{demo_mayo.png}
+\caption{Salida del cuaderno de demostración para el 22 de mayo de 2024. La cruz señala el 18 de mayo, con 17 horas válidas. La red recibe el historial anterior a la línea punteada.}
+\label{fig:panel}
+\end{figure*}
+
 \section{Conclusiones}
-En San Juan de Lurigancho, admitir historiales incompletos amplió la cobertura de 129 a 263 días de prueba. En las fechas comunes, ambas GRU redujeron los errores frente a persistencia. La máscara explícita produjo una diferencia pequeña frente a la ablación, de modo que su utilidad no queda establecida fuera de este conjunto. El desempeño en días de concentración alta requiere una evaluación más amplia.
+En San Juan de Lurigancho, admitir historiales incompletos amplió la cobertura de 129 a 263 días de prueba. En las fechas comunes, ambas GRU redujeron los errores frente a persistencia. La máscara explícita produjo una diferencia pequeña frente a la ablación, de modo que su utilidad no queda establecida fuera de este conjunto. El desempeño en días de concentración alta requiere una evaluación más amplia. Como trabajo futuro se propone contrastar la GRU con y sin meteorología en otra estación y en un periodo posterior, fijando de antemano el protocolo.
 
 \section*{Contribuciones y declaración de uso de IA}
-Completar los nombres y las contribuciones reales de los integrantes antes de entregar el artículo. Se utilizó asistencia de ChatGPT para estructurar el protocolo, implementar código y preparar borradores de redacción. Las métricas reportadas provienen de la ejecución registrada en el repositorio y se pueden regenerar con el cuaderno de entrenamiento.
+\textbf{Proyecto individual.} Trabajo individual. Selección del problema y de los datos, ejecución de pruebas en Colab, revisión de resultados y preparación de la demostración y la defensa. Se usaron ChatGPT y Codex para diseñar el protocolo, programar el procesamiento, entrenar y evaluar las variantes, verificar las salidas, redactar el artículo y preparar el repositorio y los materiales de exposición. Las métricas reportadas provienen de la ejecución registrada en el repositorio y se pueden regenerar con el cuaderno de entrenamiento.
 
 \bibliographystyle{IEEEtran}
 \bibliography{referencias}

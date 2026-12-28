@@ -4,6 +4,13 @@ Proyecto de Tópicos Especiales de Inteligencia Artificial, UNI FIIS. Estudio re
 
 **Pregunta.** ¿Una GRU que recibe una marca de los días sin medición mejora el pronóstico del promedio de PM2.5 del día siguiente frente a persistencia y frente a la misma GRU sin esa información?
 
+## Accesos de la versión v1.0-final
+
+- [Ejecutar la demostración en Colab](https://colab.research.google.com/github/hcanazas-hash/examen-final/blob/v1.0-final/notebooks/02_demostracion_colab.ipynb). Incluye los pesos y la muestra de mayo de 2024.
+- [Entrenar desde cero en Colab](https://colab.research.google.com/github/hcanazas-hash/examen-final/blob/v1.0-final/notebooks/01_entrenamiento_colab.ipynb). Requiere el CSV completo del SENAMHI.
+- [Descargar los pesos de la GRU](https://raw.githubusercontent.com/hcanazas-hash/examen-final/v1.0-final/resultados/modelo_gru.pt).
+- [Ver el video de respaldo](presentacion/Demo_PM25.mp4). Contiene las salidas del 22, 24 y 31 de mayo, con explicación en pantalla.
+
 ## Protocolo
 
 1. Una media diaria requiere al menos 18 horas válidas. Se excluyen horas inválidas, valores negativos y observaciones horarias conflictivas. El calendario conserva los días faltantes.
@@ -65,8 +72,20 @@ La Tabla III del artículo resume el tiempo de ajuste y validación de 80 época
 python -c "import pandas as pd; t = pd.read_csv('resultados/validacion_y_tiempos.csv'); print(t.groupby('modelo', sort=False)['segundos_ajuste'].agg(['count', 'mean', 'std', 'sum']).round(2))"
 ```
 
+## Cómo reproducir las tablas y figuras del artículo
+
+El comando de entrenamiento genera la tabla I y la tabla II en `resultados/resumen_metricas.csv`. Para la primera, usa las filas del grupo `todas`. Para la segunda, usa los otros tres grupos. El comando anterior resume la tabla III. El manifiesto registra la duración total del ciclo de ajuste y validación. Los tiempos son propios de la ejecución de referencia.
+
+La figura 1 es un diagrama en LaTeX de la arquitectura definida en `src/modelo.py`. El entrenamiento produce la curva de la figura 2. El siguiente comando genera la figura 3, contrasta la demo con las fechas de mayo y muestra el error del modelo exportado.
+
+```bash
+python scripts/evidencia.py
+```
+
+La GRU guardada obtuvo un MAE de 4,452 µg/m³, mientras que la media de sus tres semillas fue 4,432 µg/m³. El modelo individual tuvo menor error absoluto que la persistencia en 145 de 263 fechas y subestimó los siete casos altos.
+
 ## Material de la sustentación
 
-- [Artículo IEEE](articulo/Articulo_PM25.pdf) y [fuente LaTeX](articulo/Articulo_PM25.tex). La bibliografía está en `articulo/referencias.bib`; la figura se carga desde `resultados/`. Para recompilar con Tectonic, ejecutar `tectonic Articulo_PM25.tex` desde `articulo/`.
-- [Diapositivas en PDF](presentacion/Exposicion_PM25.pdf), elaboradas a partir de la corrida registrada.
-- Completar los nombres y las contribuciones reales de los integrantes en el artículo y los nombres en la portada de la presentación antes de entregar. El número de equipo determina los nombres finales de los PDF solicitados por el curso.
+- [Artículo IEEE](articulo/Articulo_PM25.pdf) y [fuente LaTeX](articulo/Articulo_PM25.tex). Para recompilar, ejecuta `tectonic Articulo_PM25.tex` desde `articulo/`. La bibliografía y las figuras se incluyen en el proyecto.
+- [Diapositivas en PDF](presentacion/Exposicion_PM25.pdf) con los resultados de la corrida de referencia.
+- [Manual de sustentación](presentacion/Manual_de_sustentacion.pdf) con tiempos de exposición y preguntas de práctica.
